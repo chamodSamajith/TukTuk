@@ -41,17 +41,17 @@ Replace the MP3 files in `voice/` and keep the same names.
 
 | File | Line |
 | --- | --- |
-| `cop1.mp3`, `cop4.mp3` | Oi nawathiyan! |
+| `cop1.mp3` | Oi nawathiyan! |
 | `cop2.mp3` | Oi ohoma hitapan! |
 | `cop3.mp3` | Panala yanna ba! |
-| `hit1.mp3`, `hit2.mp3`, `hit3.mp3` | Oi koheda yanne, OI! |
+| `hit1.mp3` | Oi koheda yanne, OI! |
 | `see.mp3` | Ammata hudu!! |
 | `go.mp3` | Shape eke yamu! |
-
-In Microsoft Edge, the game uses the built-in Sinhala voice (Sameera) instead, if it is available.
+| `wrong.mp3` | Oi, wam paththen yanawa! (first police shout when the chase starts because of the wrong lane) |
+| `hit4.mp3` | Pissuda yako?! (vehicle owner, picked at random alongside `hit1.mp3`) |
 
 ## Credits
 
-The current clips are computer-generated with the Piper voices `ml_IN-arjun-medium` and `hi_IN-rohan-medium`, trained on Indic TTS speech data. Check the terms of that data before any commercial use.
+Voices: original recordings, digitally altered.
 
 The fuel QR is a drawing. It does not scan and is not connected to any real service.

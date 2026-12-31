@@ -40,6 +40,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 @media (pointer:fine){.touch{display:none}}
 </style>
 <canvas id="c" aria-label="Tuk-tuk driving game"></canvas>
+<audio id="sil" loop playsinline preload="auto" style="display:none" src="data:audio/wav;base64,UklGRtYBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgATElTVBoAAABJTkZPSVNGVA0AAABMYXZmNjEuNy4xMDAAAGRhdGGQAQAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=="></audio>
 <div id="hud" hidden>
   <div class="plate"><div class="big" id="score">Rs 0</div><small id="goal">Overtake 0 of 8</small><small id="dents">Dents 0 of 5</small></div>
   <div class="plate" id="fuel"><canvas id="qr" width="92" height="92"></canvas><div><div class="big" id="lit">12 L</div><small>Fuel QR</small></div></div>
@@ -88,7 +89,7 @@ kbd{font:inherit;font-weight:800;background:var(--sun);border:2px solid var(--in
 
 <script>
 {
-const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d');
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),sil=$('sil');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,pads=$('pads');
 let touched=false;addEventListener('pointerdown',e=>{touched=e.pointerType==='touch'},true);
 const coarse=()=>touched||getComputedStyle(pads).display!=='none';let isC=false;
@@ -99,7 +100,7 @@ const INK='#1b1512',LANES=[-3.6,0,3.6],HALF=5.4;
 /* ---------- lines people shout ---------- */
 const SAY={
   cop:['Oi nawathiyan!','Oi ohoma hitapan!','Panala yanna ba!'],
-  hit:['Oi koheda yanne, OI!'],
+  hit:['Oi koheda yanne, OI!','Pissuda yako?!'],
   see:'Ammata hudu!!'
 };
 
@@ -245,7 +246,7 @@ const SKY=[['#2fb4c4','#c9f0dc','#fff3b8','#4fae4a','#46a243','#2b8a78'],['#e863
 let S,mode='menu',W,H,dpr,F,time=0,best=0,soundOn=true;
 try{best=+localStorage.getItem('tuk-best')||0}catch(e){}
 const fresh=()=>({p:0,v:0,x:-3.6,vx:0,lvl:1,wrong:0,why:'',passed:0,total:0,escapes:0,score:0,fuel:12,dents:0,inv:0,shake:0,spin:0,
-  phase:'cruise',gap:0,jx:-3.6,cop:null,cars:[],items:[],bub:[],puff:[],nextCar:60,nextOn:120,nextItem:260,sayT:0,back:7,curve:0,bg:0,horn:0,saw:0});
+  phase:'cruise',gap:0,jx:-3.6,cop:null,cars:[],items:[],bub:[],puff:[],nextCar:60,nextOn:120,nextItem:260,sayT:0,back:7,curve:0,bg:0,horn:0,saw:0,saidWrong:0});
 const WRONG=2.5; // seconds allowed in the right lane
 const goal=()=>5+S.lvl*3;
 const keys={};
@@ -254,39 +255,37 @@ addEventListener('resize',size);size();
 
 /* ---------- sound ---------- */
 let duck,ac,eng,engG,lfo,sir,sirG,out;
+/* mobile: bypass the iPhone ring/silent switch, which mutes Web Audio by default */
+function unlockMobile(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(soundOn&&sil){sil.loop=true;sil.play().catch(()=>{})}
+}
+function tryResume(){if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}
 function audio(){
+  unlockMobile();
   if(ac){ac.resume();return}
   try{
-    ac=new(window.AudioContext||webkitAudioContext)();out=ac.createGain();out.gain.value=soundOn?1:0;out.connect(ac.destination);duck=ac.createGain();duck.connect(out);decode();
+    ac=new(window.AudioContext||webkitAudioContext)();ac.resume().catch(()=>{});out=ac.createGain();out.gain.value=soundOn?1:0;out.connect(ac.destination);duck=ac.createGain();duck.connect(out);decode();
     eng=ac.createOscillator();eng.type='sawtooth';const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=420;engG=ac.createGain();engG.gain.value=0;
     const am=ac.createGain();am.gain.value=.5;lfo=ac.createOscillator();lfo.type='square';const lg=ac.createGain();lg.gain.value=.5;lfo.connect(lg).connect(am.gain);
     eng.connect(f).connect(am).connect(engG).connect(duck);eng.start();lfo.start();
     sir=ac.createOscillator();sir.type='triangle';sirG=ac.createGain();sirG.gain.value=0;sir.connect(sirG).connect(duck);sir.start();
   }catch(e){ac=null}
 }
+addEventListener('touchend',tryResume,true);
+addEventListener('pointerup',tryResume,true);
+addEventListener('click',tryResume,true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(sil)sil.pause()}else{tryResume();if(soundOn)unlockMobile()}});
 function tone(fr,d,type='square',vol=.12,to){if(!ac||!soundOn)return;const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(fr,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);k.gain.setValueAtTime(vol,t);k.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(k).connect(out);o.start();o.stop(t+d)}
 function crashSnd(){if(!ac||!soundOn)return;const b=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),k=ac.createGain();k.gain.value=.35;s.buffer=b;s.connect(k).connect(out);s.start();tone(160,.3,'square',.15,40)}
 /* recorded male voices: files in voice/ */
-const CLIP={'Oi nawathiyan!':['cop1','cop4'],'Oi ohoma hitapan!':['cop2'],'Panala yanna ba!':['cop3'],'Oi koheda yanne, OI!':['hit1','hit2','hit3'],'Ammata hudu!!':['see'],'Shape eke yamu!':['go']};
+const CLIP={'Oi nawathiyan!':['cop1'],'Oi ohoma hitapan!':['cop2'],'Panala yanna ba!':['cop3'],'Oi koheda yanne, OI!':['hit1'],'Ammata hudu!!':['see'],'Shape eke yamu!':['go'],'Oi, wam paththen yanawa!':['wrong'],'Pissuda yako?!':['hit4']};
 const buf={};let raw=null;
-const loadRaw=()=>raw||(raw=Object.values(CLIP).flat().map(n=>[n,fetch(`voice/${n}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>null)]));
-const decode=()=>loadRaw().forEach(async([n,p])=>{const b=await p;if(b&&ac)try{buf[n]=await ac.decodeAudioData(b)}catch(e){}});
+const fetchClip=n=>fetch(`voice/${n}.mp3`).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()});
+const loadRaw=()=>raw||(raw=Object.values(CLIP).flat().map(n=>[n,fetchClip(n).catch(()=>fetchClip(n)).catch(e=>{console.warn('voice: failed to load',n,e);return null})]));
+const decode=()=>loadRaw().forEach(async([n,p])=>{const b=await p;if(!b||!ac)return;try{buf[n]=await ac.decodeAudioData(b)}catch(e){console.warn('voice: failed to decode',n,e)}});
 let talk=null,talkWho='';
-/* a real Sinhala male voice, where the browser has one (Microsoft Edge ships Sameera) */
-const SI={'Oi nawathiyan!':'ඔයි! නවතියන්!','Oi ohoma hitapan!':'ඔයි! ඔහොම හිටපන්!','Panala yanna ba!':'පැනලා යන්න බෑ!','Oi koheda yanne, OI!':'ඔයි! කොහෙද යන්නේ, ඔයි!','Ammata hudu!!':'අම්මට හුඩු!','Shape eke yamu!':'ෂේප් එකේ යමු!'};
-let sinhala=null;
-const findSinhala=()=>{try{sinhala=speechSynthesis.getVoices().find(v=>/sameera/i.test(v.name))||null}catch(e){}};
-try{findSinhala();speechSynthesis.addEventListener('voiceschanged',findSinhala)}catch(e){}
-function sayNative(t,who){
-  const now=ac?ac.currentTime:0;if(talk&&talk.end>now&&who==='cop'&&talkWho!=='cop')return;
-  const u=new SpeechSynthesisUtterance(SI[t]),me=talk={s:{stop(){speechSynthesis.cancel()}},end:now+2.2};talkWho=who;
-  u.voice=sinhala;u.lang=sinhala.lang;u.volume=1;u.rate=who==='cop'?1.2:1.3;u.pitch=who==='me'?1.35:who==='cop'?.95:rnd(1.05,1.25);
-  const dip=v=>{if(ac&&talk===me){duck.gain.cancelScheduledValues(ac.currentTime);duck.gain.setTargetAtTime(v,ac.currentTime,.05)}};
-  u.onstart=()=>dip(.2);u.onend=()=>{dip(1);if(talk===me&&ac)me.end=ac.currentTime};u.onerror=e=>{dip(1);if(!/interrupted|canceled/.test(e.error))sinhala=null}; // offline: fall back to the clips
-  speechSynthesis.cancel();speechSynthesis.speak(u)
-}
 function voice(t,who){
-  if(soundOn&&sinhala&&SI[t])return sayNative(t,who);
   const l=CLIP[t]?.filter(n=>buf[n]);if(!ac||!soundOn||!l?.length)return;
   const now=ac.currentTime;if(talk&&talk.end>now){if(who==='cop'&&talkWho!=='cop')return;try{talk.s.stop()}catch(e){}}
   const s=ac.createBufferSource(),k=ac.createGain();s.buffer=buf[pick(l)];s.playbackRate.value=rnd(.97,1.04);k.gain.value=1.15;s.connect(k).connect(out);s.start();
@@ -385,7 +384,7 @@ function step(dt){
     const bad=S.x>1.86;
     if(S.phase==='cruise'){
       S.wrong=bad&&S.v>3?S.wrong+dt:Math.max(0,S.wrong-dt*1.5);
-      if(S.wrong>WRONG){S.phase='chase';S.why='wrong';S.gap=62;S.jx=S.x;S.wrong=0;S.inv=Math.max(S.inv,1);S.sayT=1.7;shout(SAY.see,'me')}
+      if(S.wrong>WRONG){S.phase='chase';S.why='wrong';S.gap=62;S.jx=S.x;S.wrong=0;S.inv=Math.max(S.inv,1);S.sayT=1.7;S.saidWrong=0;shout(SAY.see,'me')}
     }
     if(S.phase==='cruise'&&S.passed>=goal()){S.phase='cop';S.cop={x:-6.5,z:S.p+150,seen:0}}
     if(S.phase==='cop'){
@@ -396,7 +395,9 @@ function step(dt){
     if(S.phase==='chase'){
       const vp=Math.min(34+S.lvl*1,40);S.saw+=dt;
       S.gap+=(S.v-vp)*dt*(S.v<vp?.85:1.1);S.jx+=(S.x+Math.sin(time*3)*.5-S.jx)*dt*1.8;
-      if(S.sayT<0){S.sayT=rnd(2.8,4.2);shout(S.gap<30?'Panala yanna ba!':pick(SAY.cop),'cop')}
+      if(S.sayT<0){S.sayT=rnd(2.8,4.2);
+        if(S.why==='wrong'&&!S.saidWrong){S.saidWrong=1;shout('Oi, wam paththen yanawa!','cop')}
+        else shout(S.gap<30?'Panala yanna ba!':pick(SAY.cop),'cop')}
       if(S.gap<=0){hud();over('Caught!','“Panala yanna ba!” They told you so. Licence, insurance and one very long lecture.')}
       else if(S.gap>=130)win();
     }
@@ -492,7 +493,7 @@ function bubble(b,X,Y){
 
 /* ---------- input ---------- */
 const MAP={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
-const pause=()=>{if(mode==='play'){mode='pause';quiet();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';$('pause').textContent='Pause'}};
+const pause=()=>{if(mode==='play'){mode='pause';quiet();if(sil)sil.pause();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';tryResume();if(soundOn)unlockMobile();$('pause').textContent='Pause'}};
 addEventListener('keydown',e=>{const k=MAP[e.code];
   if(k){keys[k]=1;e.preventDefault()}
   if(e.code==='Space'&&mode==='play'){e.preventDefault();if(!e.repeat)horn()}
@@ -502,7 +503,7 @@ addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;if(mode==='play')pause()});
 document.querySelectorAll('#pads button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}if(k==='horn'){if(mode==='play')horn()}else keys[k]=1};b.onpointerup=b.onpointercancel=()=>keys[k]=0;b.oncontextmenu=e=>e.preventDefault()});
 $('play').onclick=$('again').onclick=start;$('next').onclick=()=>{if(mode==='win')resume()};$('pause').onclick=e=>{pause();e.currentTarget.blur()};
-$('snd').onclick=e=>{soundOn=!soundOn;const b=e.currentTarget;b.textContent=soundOn?'Sound on':'Sound off';b.setAttribute('aria-pressed',soundOn);if(out)out.gain.value=soundOn?1:0;if(!soundOn&&sinhala)speechSynthesis.cancel();b.blur()};
+$('snd').onclick=e=>{soundOn=!soundOn;const b=e.currentTarget;b.textContent=soundOn?'Sound on':'Sound off';b.setAttribute('aria-pressed',soundOn);if(out)out.gain.value=soundOn?1:0;if(soundOn){tryResume();unlockMobile()}else if(sil)sil.pause();b.blur()};
 
 /* ---------- loop ---------- */
 S=fresh();S.v=13;build();loadRaw();document.fonts?.load('20px "Bowlby One"').then(()=>document.fonts.load('800 20px "Baloo 2"')).then(build,()=>{});
