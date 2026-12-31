@@ -264,14 +264,14 @@ function unlockMobile(){
 function tryResume(){if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}
 function audio(){
   unlockMobile();
-  if(ac){ac.resume();if(radioG&&soundOn)radioG.gain.value=.15;return}
+  if(ac){ac.resume();if(radioG&&soundOn)radioG.gain.value=.16;return}
   try{
     ac=new(window.AudioContext||webkitAudioContext)();ac.resume().catch(()=>{});out=ac.createGain();out.gain.value=soundOn?1:0;out.connect(ac.destination);duck=ac.createGain();duck.connect(out);decode();
     eng=ac.createOscillator();eng.type='sawtooth';const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=420;engG=ac.createGain();engG.gain.value=0;
     const am=ac.createGain();am.gain.value=.5;lfo=ac.createOscillator();lfo.type='square';const lg=ac.createGain();lg.gain.value=.5;lfo.connect(lg).connect(am.gain);
     eng.connect(f).connect(am).connect(engG).connect(duck);eng.start();lfo.start();
     sir=ac.createOscillator();sir.type='triangle';sirG=ac.createGain();sirG.gain.value=0;sir.connect(sirG).connect(duck);sir.start();
-    radioG=ac.createGain();radioG.gain.value=.15;const rf=ac.createBiquadFilter();rf.type='bandpass';rf.frequency.value=1800;rf.Q.value=.5;radioG.connect(rf).connect(duck);
+    radioG=ac.createGain();radioG.gain.value=.16;const rf=ac.createBiquadFilter();rf.type='bandpass';rf.frequency.value=1800;rf.Q.value=.5;radioG.connect(rf).connect(duck);
     const music=$('radioMusic');music.loop=true;music.volume=1;ac.createMediaElementSource(music).connect(radioG);music.play().catch(()=>{});
   }catch(e){ac=null}
 }
@@ -314,7 +314,7 @@ function win(){
   let n=0;clearInterval(winT);winT=setInterval(()=>{n++;const k=Math.min(n/26,1);$('wl').textContent=Math.round(from+(50-from)*k)+' L';drawQR($('qr2'),k<1?n*7:S.lvl+50);if(n%2)tone(400+n*25,.07,'square',.06);if(k===1){clearInterval(winT);tone(1320,.4,'triangle',.2)}},55);
   S.fuel=50;$('next').focus()
 }
-function resume(){clearInterval(winT);$('win').hidden=true;$('pause').hidden=false;S.lvl++;S.passed=0;S.wrong=0;S.x=Math.min(S.x,0);S.phase='cruise';S.cop=null;S.dents=Math.max(0,S.dents-1);S.inv=1.5;S.bub=[];drawQR($('qr'),S.lvl);mode='play';document.activeElement?.blur();if(radioG&&soundOn)radioG.gain.value=.15;shout('Shape eke yamu!','me')}
+function resume(){clearInterval(winT);$('win').hidden=true;$('pause').hidden=false;S.lvl++;S.passed=0;S.wrong=0;S.x=Math.min(S.x,0);S.phase='cruise';S.cop=null;S.dents=Math.max(0,S.dents-1);S.inv=1.5;S.bub=[];drawQR($('qr'),S.lvl);mode='play';document.activeElement?.blur();if(radioG&&soundOn)radioG.gain.value=.16;shout('Shape eke yamu!','me')}
 function drawQR(c,seed){const x=c.getContext('2d'),n=25,s=c.width/n;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.width);x.fillStyle=INK;for(let i=2;i<23;i++)for(let j=2;j<23;j++)if(hash(i*31+j*7.7+seed*3.3)>.5)x.fillRect(j*s,i*s,s+.5,s+.5);
   for(const[a,b]of[[1,1],[17,1],[1,17]]){x.fillStyle='#fff';x.fillRect(a*s,b*s,8*s,8*s);x.fillStyle=INK;x.fillRect((a+.5)*s,(b+.5)*s,7*s,7*s);x.fillStyle='#fff';x.fillRect((a+1.5)*s,(b+1.5)*s,5*s,5*s);x.fillStyle='#d8232a';x.fillRect((a+2.5)*s,(b+2.5)*s,3*s,3*s)}}
 function hud(){
@@ -409,7 +409,7 @@ function step(dt){
   if(S.v>4&&Math.random()<dt*(chase?38:9))S.puff.push({x:S.x+.45,z:S.p-.2,y:.2,vx:rnd(-.4,.6),vy:rnd(.3,1),t:.8,s:chase?.32:.18,c:chase?'#3a3330':'#d8d4cc'});
   for(const p of S.puff){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.s+=dt*.4}S.puff=S.puff.filter(p=>p.t>0).slice(-60);
   for(const b of S.bub)b.t-=dt;S.bub=S.bub.filter(b=>b.t>0);
-  if(ac&&play){const t=ac.currentTime;eng.frequency.setTargetAtTime(48+S.v*2.6,t,.05);lfo.frequency.setTargetAtTime(9+S.v*.75,t,.05);engG.gain.setTargetAtTime(.07,t,.1);
+  if(ac&&play){const t=ac.currentTime;eng.frequency.setTargetAtTime(48+S.v*2.6,t,.05);lfo.frequency.setTargetAtTime(9+S.v*.75,t,.05);engG.gain.setTargetAtTime(.02,t,.1);
     sirG.gain.setTargetAtTime(chase?.03+.05*(1-clamp(S.gap/130,0,1)):0,t,.1);sir.frequency.setTargetAtTime(760+Math.sin(time*5)*260,t,.03)}
 }
 
@@ -496,7 +496,7 @@ function bubble(b,X,Y){
 
 /* ---------- input ---------- */
 const MAP={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
-const pause=()=>{if(mode==='play'){mode='pause';quiet();if(sil)sil.pause();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';tryResume();if(soundOn){unlockMobile();if(radioG)radioG.gain.value=.15}$('pause').textContent='Pause'}};
+const pause=()=>{if(mode==='play'){mode='pause';quiet();if(sil)sil.pause();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';tryResume();if(soundOn){unlockMobile();if(radioG)radioG.gain.value=.16}$('pause').textContent='Pause'}};
 addEventListener('keydown',e=>{const k=MAP[e.code];
   if(k){keys[k]=1;e.preventDefault()}
   if(e.code==='Space'&&mode==='play'){e.preventDefault();if(!e.repeat)horn()}
