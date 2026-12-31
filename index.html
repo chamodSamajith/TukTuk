@@ -254,7 +254,7 @@ function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c
 addEventListener('resize',size);size();
 
 /* ---------- sound ---------- */
-let duck,ac,eng,engG,lfo,sir,sirG,out;
+let duck,ac,eng,engG,lfo,sir,sirG,out,radioG,radioTimer;
 /* mobile: bypass the iPhone ring/silent switch, which mutes Web Audio by default */
 function unlockMobile(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
@@ -263,13 +263,15 @@ function unlockMobile(){
 function tryResume(){if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}
 function audio(){
   unlockMobile();
-  if(ac){ac.resume();return}
+  if(ac){ac.resume();if(radioG&&soundOn)radioG.gain.value=.1;return}
   try{
     ac=new(window.AudioContext||webkitAudioContext)();ac.resume().catch(()=>{});out=ac.createGain();out.gain.value=soundOn?1:0;out.connect(ac.destination);duck=ac.createGain();duck.connect(out);decode();
     eng=ac.createOscillator();eng.type='sawtooth';const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=420;engG=ac.createGain();engG.gain.value=0;
     const am=ac.createGain();am.gain.value=.5;lfo=ac.createOscillator();lfo.type='square';const lg=ac.createGain();lg.gain.value=.5;lfo.connect(lg).connect(am.gain);
     eng.connect(f).connect(am).connect(engG).connect(duck);eng.start();lfo.start();
     sir=ac.createOscillator();sir.type='triangle';sirG=ac.createGain();sirG.gain.value=0;sir.connect(sirG).connect(duck);sir.start();
+    radioG=ac.createGain();radioG.gain.value=.1;const rf=ac.createBiquadFilter();rf.type='bandpass';rf.frequency.value=1500;rf.Q.value=.7;radioG.connect(rf).connect(duck);
+    radioTimer=setInterval(scheduleRadio,150);scheduleRadio();
   }catch(e){ac=null}
 }
 addEventListener('touchend',tryResume,true);
@@ -278,6 +280,25 @@ addEventListener('click',tryResume,true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(sil)sil.pause()}else{tryResume();if(soundOn)unlockMobile()}});
 function tone(fr,d,type='square',vol=.12,to){if(!ac||!soundOn)return;const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(fr,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);k.gain.setValueAtTime(vol,t);k.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(k).connect(out);o.start();o.stop(t+d)}
 function crashSnd(){if(!ac||!soundOn)return;const b=ac.createBuffer(1,ac.sampleRate*.35,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**2;const s=ac.createBufferSource(),k=ac.createGain();k.gain.value=.35;s.buffer=b;s.connect(k).connect(out);s.start();tone(160,.3,'square',.15,40)}
+/* ---------- radio: a little original baila-flavoured tune, playing softly ---------- */
+function radioNote(fr,t,d,type,vol){const o=ac.createOscillator(),k=ac.createGain();o.type=type;o.frequency.value=fr;k.gain.setValueAtTime(0,t);k.gain.linearRampToValueAtTime(vol,t+.015);k.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(k).connect(radioG);o.start(t);o.stop(t+d+.02)}
+function radioTick(t){const b=ac.createBuffer(1,ac.sampleRate*.025,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=ac.createBufferSource(),k=ac.createGain();k.gain.setValueAtTime(.4,t);s.buffer=b;s.connect(k).connect(radioG);s.start(t)}
+const RSTEP=.2; // eighth note at 150bpm
+const RBASS={0:146.83,2:220,4:146.83,6:220,8:196,10:293.66,12:196,14:293.66,16:146.83,18:220,20:146.83,22:220,24:220,26:329.63,28:220,30:146.83};
+const RLEAD={1:369.99,3:440,5:587.33,7:440,9:493.88,11:587.33,13:392,15:493.88,17:440,19:369.99,21:587.33,23:369.99,25:554.37,27:440,29:369.99,31:293.66};
+const RTICK=[2,6,10,14,18,22,26,30];
+let radioStep=0,radioNext=0;
+function scheduleRadio(){
+  if(!ac)return;
+  if(radioNext<ac.currentTime)radioNext=ac.currentTime;
+  while(radioNext<ac.currentTime+.6){
+    const i=radioStep%32,t=radioNext;
+    if(RBASS[i])radioNote(RBASS[i],t,RSTEP*1.7,'triangle',.5);
+    if(RLEAD[i])radioNote(RLEAD[i],t,RSTEP*.85,'square',.28);
+    if(RTICK.includes(i))radioTick(t);
+    radioNext+=RSTEP;radioStep++;
+  }
+}
 /* recorded male voices: files in voice/ */
 const CLIP={'Oi nawathiyan!':['cop1'],'Oi ohoma hitapan!':['cop2'],'Panala yanna ba!':['cop3'],'Oi koheda yanne, OI!':['hit1'],'Ammata hudu!!':['see'],'Shape eke yamu!':['go'],'Oi, wam paththen yanawa!':['wrong'],'Pissuda yako?!':['hit4']};
 const buf={};let raw=null;
@@ -304,14 +325,14 @@ function over(title,msg){
   $('et').textContent=title;$('em').textContent=msg;$('es').textContent='Rs '+sc.toLocaleString();$('eo').textContent=S.total;$('ep').textContent=S.escapes;$('eb').textContent='Rs '+best.toLocaleString();
   setTimeout(()=>{$('end').hidden=false;$('again').focus()},900);$('pause').hidden=true;quiet()
 }
-const quiet=()=>{if(ac){engG.gain.value=0;sirG.gain.value=0}};
+const quiet=()=>{if(ac){engG.gain.value=0;sirG.gain.value=0;radioG.gain.value=0}};
 let winT;
 function win(){
   mode='win';quiet();S.escapes++;S.score+=1000*S.lvl;const from=S.fuel;$('win').hidden=false;$('pause').hidden=true;$('wt').textContent='Bonus fare Rs '+(1000*S.lvl).toLocaleString()+'. More traffic and faster cops ahead.';
   let n=0;clearInterval(winT);winT=setInterval(()=>{n++;const k=Math.min(n/26,1);$('wl').textContent=Math.round(from+(50-from)*k)+' L';drawQR($('qr2'),k<1?n*7:S.lvl+50);if(n%2)tone(400+n*25,.07,'square',.06);if(k===1){clearInterval(winT);tone(1320,.4,'triangle',.2)}},55);
   S.fuel=50;$('next').focus()
 }
-function resume(){clearInterval(winT);$('win').hidden=true;$('pause').hidden=false;S.lvl++;S.passed=0;S.wrong=0;S.x=Math.min(S.x,0);S.phase='cruise';S.cop=null;S.dents=Math.max(0,S.dents-1);S.inv=1.5;S.bub=[];drawQR($('qr'),S.lvl);mode='play';document.activeElement?.blur();shout('Shape eke yamu!','me')}
+function resume(){clearInterval(winT);$('win').hidden=true;$('pause').hidden=false;S.lvl++;S.passed=0;S.wrong=0;S.x=Math.min(S.x,0);S.phase='cruise';S.cop=null;S.dents=Math.max(0,S.dents-1);S.inv=1.5;S.bub=[];drawQR($('qr'),S.lvl);mode='play';document.activeElement?.blur();if(radioG&&soundOn)radioG.gain.value=.1;shout('Shape eke yamu!','me')}
 function drawQR(c,seed){const x=c.getContext('2d'),n=25,s=c.width/n;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.width);x.fillStyle=INK;for(let i=2;i<23;i++)for(let j=2;j<23;j++)if(hash(i*31+j*7.7+seed*3.3)>.5)x.fillRect(j*s,i*s,s+.5,s+.5);
   for(const[a,b]of[[1,1],[17,1],[1,17]]){x.fillStyle='#fff';x.fillRect(a*s,b*s,8*s,8*s);x.fillStyle=INK;x.fillRect((a+.5)*s,(b+.5)*s,7*s,7*s);x.fillStyle='#fff';x.fillRect((a+1.5)*s,(b+1.5)*s,5*s,5*s);x.fillStyle='#d8232a';x.fillRect((a+2.5)*s,(b+2.5)*s,3*s,3*s)}}
 function hud(){
@@ -493,7 +514,7 @@ function bubble(b,X,Y){
 
 /* ---------- input ---------- */
 const MAP={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
-const pause=()=>{if(mode==='play'){mode='pause';quiet();if(sil)sil.pause();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';tryResume();if(soundOn)unlockMobile();$('pause').textContent='Pause'}};
+const pause=()=>{if(mode==='play'){mode='pause';quiet();if(sil)sil.pause();$('pause').textContent='Resume'}else if(mode==='pause'){mode='play';tryResume();if(soundOn){unlockMobile();if(radioG)radioG.gain.value=.1}$('pause').textContent='Pause'}};
 addEventListener('keydown',e=>{const k=MAP[e.code];
   if(k){keys[k]=1;e.preventDefault()}
   if(e.code==='Space'&&mode==='play'){e.preventDefault();if(!e.repeat)horn()}
