@@ -38,20 +38,3 @@ Then open http://localhost:8000
 ## Change the voices
 
 Replace the MP3 files in `voice/` and keep the same names.
-
-| File | Line |
-| --- | --- |
-| `cop1.mp3` | Oi nawathiyan! |
-| `cop2.mp3` | Oi ohoma hitapan! |
-| `cop3.mp3` | Panala yanna ba! |
-| `hit1.mp3` | Oi koheda yanne, OI! |
-| `see.mp3` | Ammata hudu!! |
-| `go.mp3` | Shape eke yamu! |
-| `wrong.mp3` | Oi, wam paththen yanawa! (first police shout when the chase starts because of the wrong lane) |
-| `hit4.mp3` | Pissuda yako?! (vehicle owner, picked at random alongside `hit1.mp3`) |
-
-## Credits
-
-Voices: original recordings, digitally altered.
-
-The fuel QR is a drawing. It does not scan and is not connected to any real service.
